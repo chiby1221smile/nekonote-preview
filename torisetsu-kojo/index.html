@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>画像の保存とシェアの試し</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d4b49'/%3E%3Crect x='8' y='6' width='16' height='20' fill='%23e6e8d2'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:#dde1c9;color:#1d4b49;font-family:"Hiragino Maru Gothic ProN","BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif;font-size:16px;line-height:1.6;padding:14px 12px 28px;overflow-x:hidden}
+h1{margin:0 0 4px;font-size:22px}
+h2{margin:26px 0 2px;font-size:18px}
+p{margin:0}
+.note{font-size:14px;color:#3b6361}
+.size{margin-bottom:6px}
+img{display:block;width:100%;height:auto;border:2px solid #1d4b49;background:#e6e8d2;margin-bottom:10px}
+.btn,a.btn{display:block;width:100%;min-height:48px;margin-top:14px;padding:10px 14px;border:2px solid #1d4b49;border-radius:4px;background:#1d4b49;color:#eef0dd;font:inherit;font-size:16px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+a.alt{background:#eef0dd;color:#1d4b49}
+.err{margin-top:6px;font-size:13px;color:#8a3b00;overflow-wrap:anywhere}
+#st{margin-top:12px;font-weight:700}
+#ua{margin-top:26px;font-size:12px;color:#3b6361;overflow-wrap:anywhere;word-break:break-all}
+</style>
+</head>
+<body>
+<h1>画像の保存とシェアの試し</h1>
+<p class="note">（仮）の試しページです</p>
+<p id="st">画像を作っています</p>
+
+<h2>形1　4ページの冊子</h2>
+<p class="note size" id="sz1"></p>
+<div id="pages"></div>
+<button class="btn" id="sh1" type="button" hidden>形1をシェアする</button>
+<p class="err" id="er1" hidden></p>
+<div id="fb1" hidden>
+  <a class="btn alt" data-k="x" target="_blank" rel="noopener" href="#">Xに投稿</a>
+  <a class="btn alt" data-k="line" target="_blank" rel="noopener" href="#">LINEで送る</a>
+  <p class="note">画像は保存してから投稿に付けてください</p>
+</div>
+
+<h2>形2　1枚にまるごと</h2>
+<p class="note size" id="sz2"></p>
+<img id="i2" alt="ためしの取扱説明書（1枚にまるごと）" hidden>
+<button class="btn" id="sh2" type="button" hidden>形2をシェアする</button>
+<p class="err" id="er2" hidden></p>
+<div id="fb2" hidden>
+  <a class="btn alt" data-k="x" target="_blank" rel="noopener" href="#">Xに投稿</a>
+  <a class="btn alt" data-k="line" target="_blank" rel="noopener" href="#">LINEで送る</a>
+  <p class="note">画像は保存してから投稿に付けてください</p>
+</div>
+
+<a class="btn" id="ext" href="#">外のブラウザで開く</a>
+<p id="ua"></p>
+
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i)};
+
+/* ---------- ページ側（画面に出すだけ。送らない） ---------- */
+$('ua').textContent=navigator.userAgent;
+try{
+  var u=new URL(location.href);
+  u.searchParams.set('openExternalBrowser','1');
+  $('ext').href=u.toString();
+}catch(e){$('ext').hidden=true}
+
+var SITE='torisetsu-kojo.nekonote.help';
+var SHARE_URL='https://torisetsu-kojo.nekonote.help/';
+var SHARE_TXT='トリセツ工場で取扱説明書をつくりました';
+var SHARE_ALL=SHARE_TXT+'\n'+SHARE_URL;
+
+/* ---------- 画像の材料（今の試しページと同じ） ---------- */
+var NAME='ねこ田さん';
+var INK='#1d4b49',SUB='#3b6361',ORG='#b34c00',PAPER='#e6e8d2',CARD='#eef0dd',BOX='#c4cba9';
+var FONT='"Hiragino Maru Gothic ProN","BIZ UDPGothic","Yu Gothic UI","Meiryo",sans-serif';
+var W=1080,MX=70,CW=940,PH=1350,LIM=1232;
+var NOSTART='。、，．,.！？!?）」』〕】ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ…・：；';
+var seg=(window.Intl&&Intl.Segmenter)?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
+function chars(s){return seg?Array.from(seg.segment(s),function(x){return x.segment}):Array.from(s)}
+
+var T_USE=['朝の声かけには応答しますが、画面が暗いままです。しばらくお待ちください。','処理中は画面が止まって見えることがあります。故障ではありません。そのままお待ちください。'];
+var T_WARN=['急な着信により動作が停止することがあります。故障ではありません。折り返しをお待ちください。','無理な連続運転は、故障の原因になります。休憩をはさんでご使用ください。'];
+var T_TBL=[['説明なしで任されたとき','何をすればよいか分からず停止します。目的と締切を一言添えてください。'],['反応がないとき','睡眠と食事がとれているか、ご確認ください。'],['急に静かになったとき','疲れのサインです。休憩をおすすめします。']];
+var T_CARE='さりげない気配りは、言葉にして伝えてください。見えない部品が長持ちします。';
+var NOTE=chars('来週の打ち合わせは午後からだと助かります。資料は前の日までに見せてもらえるとうれしいです。連絡は文字でお願いします。').slice(0,60).join('');
+var PARTS=['考えごと部（あたま）','やる気ランプ（むね）','実行ボタン（て）','電源コード（せなか）'];
+
+function modelOf(n){
+  var h=7;
+  Array.from(n).forEach(function(c){h=(h*31+c.codePointAt(0))%100000});
+  return 'TR-'+String(1000+h%9000)+'-'+'ABCDEFGHJK'.charAt(h%10);
+}
+var d=new Date();
+var DATE=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日';
+var MODEL=modelOf(NAME);
+
+/* ---------- 人の線画 ---------- */
+function personSvg(){
+  var s='<g fill="#e6e8d2" stroke="#1d4b49" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'
+   +'<path d="M286 205c-26 0-36-6-44-14s-18-30-32-30" fill="none"/><rect x="284" y="197" width="18" height="16" rx="3" fill="#1d4b49"/><path d="M302 201h6M302 209h6" fill="none"/>'
+   +'<rect x="128" y="176" width="20" height="34" rx="6"/><rect x="172" y="176" width="20" height="34" rx="6"/>'
+   +'<path d="M110 106L84 148"/><path d="M210 106L236 148"/>'
+   +'<rect x="110" y="94" width="100" height="84" rx="16"/>'
+   +'<rect x="150" y="86" width="20" height="10"/>'
+   +'<rect x="120" y="22" width="80" height="64" rx="18"/>'
+   +'<path d="M160 22V10" fill="none"/><circle cx="160" cy="8" r="4" fill="#1d4b49"/>'
+   +'<circle cx="140" cy="50" r="4.5" fill="#1d4b49"/><circle cx="180" cy="50" r="4.5" fill="#1d4b49"/>'
+   +'<path d="M148 68q12 6 24 0" fill="none"/><path d="M126 62h8M186 62h8" fill="none" stroke-width="2"/>'
+   +'<circle cx="160" cy="120" r="12"/><circle cx="160" cy="120" r="5" fill="#1d4b49"/>'
+   +'<path d="M134 148h52M134 156h52M134 164h52" fill="none" stroke-width="2"/>'
+   +'<circle cx="80" cy="158" r="10"/><circle cx="80" cy="158" r="4" fill="#1d4b49"/>'
+   +'<circle cx="240" cy="158" r="10"/><circle cx="240" cy="158" r="4" fill="#1d4b49"/>'
+   +'</g>'
+   +'<g stroke="#1d4b49" stroke-width="1.5" fill="none"><path d="M54 36L120 46"/><path d="M270 90L172 118"/><path d="M44 196L73 165"/><path d="M296 160V196"/></g>'
+   +'<g fill="#1d4b49"><circle cx="120" cy="46" r="3"/><circle cx="172" cy="118" r="3"/><circle cx="73" cy="165" r="3"/><circle cx="296" cy="196" r="3"/></g>'
+   +'<g fill="#eef0dd" stroke="#1d4b49" stroke-width="1.5"><circle cx="42" cy="34" r="13"/><circle cx="282" cy="88" r="13"/><circle cx="32" cy="204" r="13"/><circle cx="296" cy="148" r="13"/></g>'
+   +'<g fill="#1d4b49" font-size="14" font-weight="800" text-anchor="middle" font-family="sans-serif"><text x="42" y="39">1</text><text x="282" y="93">2</text><text x="32" y="209">3</text><text x="296" y="153">4</text></g>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="460" viewBox="0 0 320 230">'+s+'</svg>';
+}
+function loadPic(){
+  return new Promise(function(res){
+    var im=new Image();
+    im.onload=function(){res(im)};
+    im.onerror=function(){res(null)};
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(personSvg());
+  });
+}
+
+/* ---------- 描く道具 ---------- */
+var ctx,y;
+function wrap(c,text,maxW){
+  var out=[],line='';
+  chars(text).forEach(function(ch){
+    var t=line+ch;
+    if(line&&c.measureText(t).width>maxW&&NOSTART.indexOf(ch)<0){out.push(line);line=ch}
+    else line=t;
+  });
+  if(line)out.push(line);
+  return out;
+}
+function para(text,x,maxW,font,lh,color){
+  ctx.font=font;ctx.fillStyle=color||INK;ctx.textAlign='left';ctx.textBaseline='top';
+  var ls=wrap(ctx,text,maxW);
+  ls.forEach(function(l,i){ctx.fillText(l,x,y+i*lh)});
+  y+=ls.length*lh;
+  return ls.length;
+}
+function stamp(sx,sy){
+  ctx.save();
+  ctx.translate(sx,sy);ctx.rotate(-8*Math.PI/180);ctx.globalAlpha=0.9;
+  ctx.strokeStyle=INK;ctx.lineWidth=7;ctx.beginPath();ctx.arc(0,0,112,0,Math.PI*2);ctx.stroke();
+  ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,96,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle=INK;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold 66px '+FONT;ctx.fillText(chars(NAME)[0],0,-28);
+  ctx.font='bold 34px '+FONT;ctx.fillText('確認済',0,42);
+  ctx.restore();
+  ctx.textBaseline='top';ctx.textAlign='left';
+}
+function frame(){
+  ctx.fillStyle=PAPER;ctx.fillRect(0,0,W,PH);
+  ctx.strokeStyle=INK;ctx.lineWidth=6;ctx.setLineDash([]);ctx.strokeRect(24,24,W-48,PH-48);
+  ctx.lineWidth=2;ctx.strokeRect(36,36,W-72,PH-72);
+}
+function warnIcon(x,top,s){
+  ctx.fillStyle=ORG;ctx.beginPath();ctx.moveTo(x+s/2,top);ctx.lineTo(x+s,top+s*0.9);ctx.lineTo(x,top+s*0.9);ctx.closePath();ctx.fill();
+  ctx.fillStyle=CARD;ctx.fillRect(x+s/2-3,top+s*0.32,6,s*0.28);ctx.fillRect(x+s/2-3,top+s*0.66,6,s*0.12);
+}
+
+/* ---------- 形1：4ページ（1枚 1080×1350） ---------- */
+function head1(t){
+  y+=34;
+  ctx.fillStyle=INK;ctx.fillRect(MX,y+12,24,24);
+  ctx.font='bold 48px '+FONT;ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(t,MX+40,y);
+  y+=62;ctx.fillRect(MX,y,CW,4);y+=22;
+}
+function footer1(n){
+  ctx.strokeStyle='#7c9a93';ctx.lineWidth=2;ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(MX,1250);ctx.lineTo(MX+CW,1250);ctx.stroke();
+  ctx.font='28px '+FONT;ctx.fillStyle=SUB;ctx.textBaseline='top';
+  ctx.textAlign='left';ctx.fillText('トリセツ工場　'+SITE,MX,1262);
+  ctx.textAlign='right';ctx.fillText(n+'/4',MX+CW,1262);
+  ctx.textAlign='left';
+}
+function page1(pic,dw){
+  y=56;
+  ctx.font='bold 92px '+FONT;
+  var title=wrap(ctx,NAME+'の',880).concat(['取扱説明書']);
+  var cardH=24+40+10+title.length*102+10+64+24;
+  ctx.fillStyle=CARD;ctx.fillRect(MX,y,CW,cardH);
+  ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.strokeRect(MX,y,CW,cardH);
+  ctx.lineWidth=2;ctx.strokeRect(MX+10,y+10,CW-20,cardH-20);
+  var cy=y+24;
+  ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.font='40px '+FONT;ctx.fillStyle=SUB;ctx.fillText('ご使用の前に必ずお読みください',W/2,cy);cy+=40+10;
+  ctx.font='bold 92px '+FONT;ctx.fillStyle=INK;
+  title.forEach(function(l,i){ctx.fillText(l,W/2,cy+i*102)});cy+=title.length*102+10;
+  ctx.font='bold 44px '+FONT;
+  var mt='型番 '+MODEL+'　保存版',mw=ctx.measureText(mt).width+60;
+  ctx.lineWidth=3;ctx.strokeRect(W/2-mw/2,cy,mw,64);
+  ctx.fillText(mt,W/2,cy+8);
+  ctx.textAlign='left';
+  y+=cardH;
+  head1('各部の名称');
+  var dh=Math.round(dw*230/320);
+  ctx.fillStyle=CARD;ctx.fillRect(MX,y,CW,dh+30);
+  ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.strokeRect(MX,y,CW,dh+30);
+  if(pic)ctx.drawImage(pic,MX+(CW-dw)/2,y+15,dw,dh);
+  y+=dh+30+18;
+  PARTS.forEach(function(p,i){
+    var px=MX+16+(i%2)*470,py=y+Math.floor(i/2)*56;
+    ctx.font='bold 40px '+FONT;ctx.fillStyle=INK;ctx.textAlign='left';
+    ctx.fillText(String(i+1),px,py);ctx.fillText(p,px+38,py);
+  });
+  y+=112;
+  return y;
+}
+function page2(fs){
+  var lh=Math.round(fs*1.4);y=64;
+  head1('正しい使い方');
+  T_USE.forEach(function(t,i){
+    ctx.font='bold '+fs+'px '+FONT;ctx.fillStyle=INK;ctx.textAlign='left';ctx.fillText((i+1)+'.',MX,y);
+    para(t,MX+64,CW-64,fs+'px '+FONT,lh);y+=18;
+  });
+  head1('使用上の注意');
+  T_WARN.forEach(function(t){
+    warnIcon(MX,y+4,52);
+    para(t,MX+76,CW-76,fs+'px '+FONT,lh);y+=18;
+  });
+  return y;
+}
+function page3(fs){
+  var lh=Math.round(fs*1.4);y=64;
+  head1('故障かな？と思ったら');
+  var c1=300,c2=CW-300,hh=lh+20;
+  ctx.fillStyle=BOX;ctx.fillRect(MX,y,CW,hh);
+  ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.strokeRect(MX,y,CW,hh);
+  ctx.beginPath();ctx.moveTo(MX+c1,y);ctx.lineTo(MX+c1,y+hh);ctx.stroke();
+  ctx.font='bold '+fs+'px '+FONT;ctx.fillStyle=INK;ctx.textBaseline='top';
+  ctx.fillText('症状',MX+16,y+10);ctx.fillText('直し方',MX+c1+16,y+10);
+  y+=hh;
+  T_TBL.forEach(function(r){
+    ctx.font=fs+'px '+FONT;
+    var a=wrap(ctx,r[0],c1-32),b=wrap(ctx,r[1],c2-32);
+    var h=Math.max(a.length,b.length)*lh+24;
+    ctx.fillStyle=CARD;ctx.fillRect(MX,y,CW,h);
+    ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.strokeRect(MX,y,CW,h);
+    ctx.beginPath();ctx.moveTo(MX+c1,y);ctx.lineTo(MX+c1,y+h);ctx.stroke();
+    ctx.fillStyle=INK;
+    a.forEach(function(l,i){ctx.fillText(l,MX+16,y+12+i*lh)});
+    b.forEach(function(l,i){ctx.fillText(l,MX+c1+16,y+12+i*lh)});
+    y+=h;
+  });
+  head1('お手入れ方法');
+  para(T_CARE,MX,CW,fs+'px '+FONT,lh);
+  return y;
+}
+function page4(fs){
+  var lh=Math.round(fs*1.4);y=64;
+  head1('保証書');
+  var rows=[['お名前',NAME],['型番',MODEL],['保証期間','元気なあいだ'],['お渡し日',DATE],['備考',NOTE]];
+  var lab=fs*4+24,vw=CW-48-lab;
+  ctx.font='bold '+fs+'px '+FONT;
+  var hs=rows.map(function(r){return wrap(ctx,r[1],vw).length*lh+20});
+  var sum=hs.reduce(function(a,b){return a+b},0);
+  var zoneH=300,cardH=24+sum+16+zoneH+24;
+  ctx.fillStyle=CARD;ctx.fillRect(MX,y,CW,cardH);
+  ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.setLineDash([]);ctx.strokeRect(MX,y,CW,cardH);
+  var ry=y+24,save=y;
+  rows.forEach(function(r,i){
+    ctx.font=fs+'px '+FONT;ctx.fillStyle=SUB;ctx.textAlign='left';ctx.fillText(r[0],MX+24,ry+8);
+    y=ry+8;
+    para(r[1],MX+24+lab,vw,'bold '+fs+'px '+FONT,lh);
+    ry+=hs[i];
+    ctx.strokeStyle='#7c9a93';ctx.lineWidth=2;ctx.setLineDash([3,6]);
+    ctx.beginPath();ctx.moveTo(MX+24,ry-4);ctx.lineTo(MX+CW-24,ry-4);ctx.stroke();ctx.setLineDash([]);
+  });
+  var zx=MX+24,zw=CW-48,zy=ry+16;
+  ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.setLineDash([16,10]);ctx.strokeRect(zx,zy,zw,zoneH);ctx.setLineDash([]);
+  stamp(zx+zw*0.62,zy+zoneH*0.5);
+  y=save+cardH;
+  return y;
+}
+function drawPage(c,idx,pic,param){
+  ctx=c;frame();
+  var end;
+  if(idx===0)end=page1(pic,param);
+  else if(idx===1)end=page2(param);
+  else if(idx===2)end=page3(param);
+  else end=page4(param);
+  footer1(idx+1);
+  return end;
+}
+/* いちばん大きく入る値を探す（本文44px以上） */
+function fitPage(sc,idx,pic){
+  var f;
+  if(idx===0){
+    for(f=880;f>=300;f-=10){if(drawPage(sc,0,pic,f)<=LIM)return f}
+    return 300;
+  }
+  for(f=60;f>=44;f-=2){if(drawPage(sc,idx,pic,f)<=LIM)return f}
+  return 44;
+}
+
+/* ---------- 形2：1枚にまるごと（本文38px以上） ---------- */
+function renderLong(c,H,pic){
+  ctx=c;
+  var LH=52,GAP=8,F=38;
+  y=60;
+  if(H){
+    ctx.fillStyle=PAPER;ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle=INK;ctx.lineWidth=6;ctx.setLineDash([]);ctx.strokeRect(24,24,W-48,H-48);
+    ctx.lineWidth=2;ctx.strokeRect(36,36,W-72,H-72);
+  }
+  ctx.textBaseline='top';ctx.textAlign='left';ctx.fillStyle=INK;ctx.setLineDash([]);
+  function head(t){
+    y+=22;
+    ctx.fillStyle=INK;ctx.fillRect(MX,y+10,22,22);
+    ctx.font='bold 42px '+FONT;ctx.textAlign='left';ctx.fillText(t,MX+38,y);
+    y+=50;ctx.fillRect(MX,y,CW,4);y+=14;
+  }
+  ctx.font='bold 72px '+FONT;
+  var title=wrap(ctx,NAME+'の取扱説明書',860);
+  var cardH=36+45+24+title.length*98+20+56+36;
+  ctx.fillStyle=CARD;ctx.fillRect(MX,y,CW,cardH);
+  ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.strokeRect(MX,y,CW,cardH);
+  ctx.lineWidth=2;ctx.strokeRect(MX+10,y+10,CW-20,cardH-20);
+  var cy=y+36;
+  ctx.textAlign='center';
+  ctx.font='30px '+FONT;ctx.fillStyle=SUB;ctx.fillText('ご使用の前に必ずお読みください',W/2,cy);cy+=45+24;
+  ctx.font='bold 72px '+FONT;ctx.fillStyle=INK;
+  title.forEach(function(l,i){ctx.fillText(l,W/2,cy+i*98)});cy+=title.length*98+20;
+  ctx.font='bold 34px '+FONT;
+  var mt='型番 '+MODEL+'　保存版',mw=ctx.measureText(mt).width+60;
+  ctx.lineWidth=3;ctx.strokeRect(W/2-mw/2,cy,mw,56);
+  ctx.fillText(mt,W/2,cy+10);
+  ctx.textAlign='left';
+  y+=cardH;
+
+  head('各部の名称');
+  var sw=400,sh=Math.round(sw*230/320),ch=sh+30;
+  ctx.fillStyle=CARD;ctx.fillRect(MX,y,CW,ch);
+  ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.strokeRect(MX,y,CW,ch);
+  if(pic)ctx.drawImage(pic,MX+15,y+15,sw,sh);
+  ctx.font='bold '+F+'px '+FONT;ctx.fillStyle=INK;
+  var ly=y+(ch-PARTS.length*LH)/2;
+  PARTS.forEach(function(p,i){ctx.fillText((i+1)+'　'+p,MX+15+sw+24,ly+i*LH)});
+  y+=ch+GAP;
+
+  head('正しい使い方');
+  T_USE.forEach(function(t,i){
+    ctx.font='bold '+F+'px '+FONT;ctx.fillStyle=INK;ctx.fillText((i+1)+'.',MX,y);
+    para(t,MX+52,CW-52,F+'px '+FONT,LH);y+=GAP;
+  });
+
+  head('使用上の注意');
+  T_WARN.forEach(function(t){
+    warnIcon(MX,y+2,44);
+    para(t,MX+64,CW-64,F+'px '+FONT,LH);y+=GAP;
+  });
+
+  head('故障かな？と思ったら');
+  var c1=300,c2=CW-300;
+  ctx.fillStyle=BOX;ctx.fillRect(MX,y,CW,52);
+  ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.strokeRect(MX,y,CW,52);
+  ctx.beginPath();ctx.moveTo(MX+c1,y);ctx.lineTo(MX+c1,y+52);ctx.stroke();
+  ctx.font='bold '+F+'px '+FONT;ctx.fillStyle=INK;ctx.fillText('症状',MX+16,y+6);ctx.fillText('直し方',MX+c1+16,y+6);
+  y+=52;
+  T_TBL.forEach(function(r){
+    ctx.font=F+'px '+FONT;
+    var a=wrap(ctx,r[0],c1-32),b=wrap(ctx,r[1],c2-32);
+    var h=Math.max(a.length,b.length)*LH+20;
+    ctx.fillStyle=CARD;ctx.fillRect(MX,y,CW,h);
+    ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.strokeRect(MX,y,CW,h);
+    ctx.beginPath();ctx.moveTo(MX+c1,y);ctx.lineTo(MX+c1,y+h);ctx.stroke();
+    ctx.fillStyle=INK;
+    a.forEach(function(l,i){ctx.fillText(l,MX+16,y+10+i*LH)});
+    b.forEach(function(l,i){ctx.fillText(l,MX+c1+16,y+10+i*LH)});
+    y+=h;
+  });
+  y+=GAP;
+
+  head('お手入れ方法');
+  para(T_CARE,MX,CW,F+'px '+FONT,LH);y+=GAP;
+
+  head('保証書');
+  var rows=[['お名前',NAME],['型番',MODEL],['保証期間','元気なあいだ'],['お渡し日',DATE],['備考',NOTE]];
+  var labW=150,leftW=606,vw=leftW-labW;
+  ctx.font='bold '+F+'px '+FONT;
+  var hs=rows.map(function(r){return wrap(ctx,r[1],vw).length*LH+20});
+  var sum=hs.reduce(function(a,b){return a+b},0);
+  var zoneH=300,cardH2=24+sum+24;
+  ctx.fillStyle=CARD;ctx.fillRect(MX,y,CW,cardH2);
+  ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.strokeRect(MX,y,CW,cardH2);
+  var ry=y+24,top0=y;
+  rows.forEach(function(r,i){
+    ctx.font='30px '+FONT;ctx.fillStyle=SUB;ctx.textAlign='left';ctx.fillText(r[0],MX+24,ry+10);
+    y=ry+8;
+    para(r[1],MX+24+labW,vw,'bold '+F+'px '+FONT,LH);
+    ry+=hs[i];
+    ctx.strokeStyle='#7c9a93';ctx.lineWidth=2;ctx.setLineDash([3,6]);
+    ctx.beginPath();ctx.moveTo(MX+24,ry-4);ctx.lineTo(MX+24+leftW,ry-4);ctx.stroke();ctx.setLineDash([]);
+  });
+  var zx2=MX+24+leftW+16,zw2=CW-24-(zx2-MX),zh=Math.min(zoneH,sum),zy2=top0+24+(sum-zh)/2;
+  ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.setLineDash([16,10]);ctx.strokeRect(zx2,zy2,zw2,zh);ctx.setLineDash([]);
+  stamp(zx2+zw2/2,zy2+zh/2);
+  y=top0+cardH2;
+
+  y+=26;
+  ctx.font='28px '+FONT;ctx.fillStyle=SUB;ctx.textAlign='center';
+  ctx.fillText('トリセツ工場　'+SITE,W/2,y);
+  ctx.textAlign='left';
+  y+=40;
+  return y+56;
+}
+
+/* ---------- シェア ---------- */
+function setupShare(btn,errEl,fb,files){
+  var ok=false;
+  try{ok=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:files}))}catch(e){ok=false}
+  if(!ok){
+    Array.prototype.forEach.call(fb.querySelectorAll('a'),function(a){
+      a.href=a.getAttribute('data-k')==='x'
+        ?'https://x.com/intent/post?text='+encodeURIComponent(SHARE_ALL)
+        :'https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(SHARE_URL)+'&text='+encodeURIComponent(SHARE_TXT);
+    });
+    fb.hidden=false;
+    return;
+  }
+  function fail(e){
+    if(e&&e.name==='AbortError')return;
+    errEl.textContent='シェアできませんでした（'+(e&&e.name?e.name:'不明')+'）';
+    errEl.hidden=false;
+  }
+  btn.hidden=false;
+  btn.addEventListener('click',function(){
+    errEl.hidden=true;
+    var p;
+    try{p=navigator.share({files:files,text:SHARE_ALL})}catch(e){fail(e);return}
+    if(p&&p.catch)p.catch(fail);
+  });
+}
+
+/* ---------- 作って出す（ページを開いたときに済ませる） ---------- */
+function toBlob(c){return new Promise(function(res){try{c.toBlob(function(b){res(b)},'image/png')}catch(e){res(null)}})}
+(async function(){
+  var st=$('st');
+  try{
+    var pic=await loadPic();
+    var sc=document.createElement('canvas');sc.width=W;sc.height=PH;
+    var files1=[],box=$('pages');
+    for(var i=0;i<4;i++){
+      var prm=fitPage(sc.getContext('2d'),i,pic);
+      if(i===0){/* 表紙は絵の幅 */}
+      var c=document.createElement('canvas');c.width=W;c.height=PH;
+      drawPage(c.getContext('2d'),i,pic,prm);
+      var b=await toBlob(c);
+      if(!b)throw new Error('blob');
+      files1.push(new File([b],'torisetsu-'+(i+1)+'.png',{type:'image/png'}));
+      var im=document.createElement('img');
+      im.alt='ためしの取扱説明書（形1　'+(i+1)+'/4）';
+      im.src=URL.createObjectURL(b);
+      box.appendChild(im);
+    }
+    $('sz1').textContent='画像4枚　1枚の大きさ：幅'+W+'px × 高さ'+PH+'px';
+
+    var mc=document.createElement('canvas');mc.width=W;mc.height=1;
+    var H2=Math.ceil(renderLong(mc.getContext('2d'),0,pic));
+    var c2=document.createElement('canvas');c2.width=W;c2.height=H2;
+    renderLong(c2.getContext('2d'),H2,pic);
+    var b2=await toBlob(c2);
+    if(!b2)throw new Error('blob');
+    var file2=new File([b2],'torisetsu-all.png',{type:'image/png'});
+    $('i2').src=c2.toDataURL('image/png');$('i2').hidden=false;
+    $('sz2').textContent='画像1枚　大きさ：幅'+W+'px × 高さ'+H2+'px';
+
+    st.hidden=true;
+    setupShare($('sh1'),$('er1'),$('fb1'),files1);
+    setupShare($('sh2'),$('er2'),$('fb2'),[file2]);
+  }catch(e){
+    st.textContent='画像が作れませんでした';
+  }
+})();
+})();
+</script>
+</body>
+</html>
