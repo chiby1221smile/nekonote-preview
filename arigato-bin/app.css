@@ -1,0 +1,93 @@
+[hidden] { display: none !important; }
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: #2a1a10;
+  color: #e6d5bf;
+  font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+#app {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+h1 { font-size: 20px; margin: 0 0 4px; font-weight: 700; color: #f0e2cd; }
+.sub { margin: 0 0 8px; color: #b8a58e; }
+
+section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #4a3324;
+}
+
+.label { margin: 0 0 4px; color: #b8a58e; font-size: 16px; }
+.big { margin: 0 0 8px; font-size: 18px; color: #f0e2cd; }
+.warn { margin: 0 0 8px; color: #f0b27a; }
+.note { margin: 6px 0 12px; color: #b8a58e; }
+.result { margin: 8px 0 0; color: #f0e2cd; min-height: 1.6em; }
+
+.words { list-style: none; margin: 0 0 12px; padding: 0; font-size: 16px; color: #cdb99f; }
+.words li { padding: 2px 0; }
+
+.btn {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid #7a5a3e;
+  border-radius: 10px;
+  background: #4a3020;
+  color: #f0e2cd;
+  font-size: 16px;
+  font-family: inherit;
+  text-align: center;
+  text-decoration: none;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn.danger { border-color: #8a4a3a; background: #4a2a22; }
+.btn.armed { background: #8a3a2a; }
+
+input[type="file"] {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 10px;
+  padding: 10px 0;
+  font-size: 16px;
+  color: #e6d5bf;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid #7a5a3e;
+  border-radius: 10px;
+  background: #1f1209;
+  color: #f0e2cd;
+  font-size: 16px;
+  font-family: inherit;
+}
+textarea::placeholder { color: #8a7660; }
+
+.log { list-style: none; margin: 0 0 12px; padding: 0; font-size: 16px; color: #cdb99f; }
+.log li { padding: 4px 0; border-bottom: 1px solid #3a281b; word-break: break-all; }

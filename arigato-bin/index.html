@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; manifest-src 'self'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ありがとうの瓶（保存の試し）</title>
+<meta name="theme-color" content="#2a1a10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ありがとうの瓶（試し）">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<noscript><p class="note">このページはJavaScriptを使います</p></noscript>
+<main id="app">
+
+<header>
+  <h1>ありがとうの瓶（保存の試し）</h1>
+  <p class="sub">中身は全部ダミーです</p>
+</header>
+
+<section>
+  <p class="label">いまの開き方</p>
+  <p class="big" id="env"></p>
+  <p class="warn" id="warn" hidden>いまは保存できません</p>
+</section>
+
+<section>
+  <p class="label">入っている言葉</p>
+  <p class="big" id="count"></p>
+  <ul class="words" id="words"></ul>
+  <button type="button" class="btn" id="add">ダミーの言葉を3つ入れる</button>
+  <a class="btn" id="ext" href="./?openExternalBrowser=1">SafariやChromeで開く</a>
+</section>
+
+<section>
+  <p class="label">控えを出す</p>
+  <button type="button" class="btn" id="share">共有で出す</button>
+  <p class="note" id="shareNote" hidden>この開き方では共有が使えません</p>
+  <button type="button" class="btn" id="download">ダウンロードで出す</button>
+  <button type="button" class="btn" id="copy">文字でコピー</button>
+  <textarea id="fallback" rows="6" hidden aria-label="控えの文字"></textarea>
+</section>
+
+<section>
+  <p class="label">控えを読み込む</p>
+  <input type="file" id="file" accept=".txt,.json,text/plain" aria-label="控えのファイル">
+  <textarea id="paste" rows="4" placeholder="文字を貼って読み込む" aria-label="貼る欄"></textarea>
+  <button type="button" class="btn" id="load">文字を貼って読み込む</button>
+  <p class="result" id="loadResult"></p>
+</section>
+
+<section>
+  <p class="label">記録</p>
+  <ol class="log" id="log"></ol>
+  <button type="button" class="btn" id="copyLog">記録をコピー</button>
+  <button type="button" class="btn danger" id="clear">全部消す</button>
+</section>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>
