@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>トリセツ工場</title>
+<meta name="description" content="箱を開けて6つの質問に答えると取扱説明書がその場で印字されます。判子を押して画像で持ち帰れます。">
+<meta property="og:title" content="トリセツ工場">
+<meta property="og:description" content="箱を開けて6つの質問に答えると取扱説明書がその場で印字されます。判子を押して画像で持ち帰れます。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="トリセツ工場">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#dde1c9">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<noscript><p class="noscript">このページはJavaScriptを使います</p></noscript>
+<div id="fx"></div>
+<button id="snd" type="button" aria-pressed="true"></button>
+<main id="app">
+
+<section class="screen" id="s-start">
+  <p class="kicker" id="kicker" data-t="start.kicker"></p>
+  <p class="linenotice" id="lineNotice" data-t="start.lineNotice" hidden></p>
+  <div class="box" id="box">
+    <div class="topface"></div>
+    <div class="side"></div>
+    <div class="inside"></div>
+    <div class="peek"><svg viewBox="0 0 120 104" aria-hidden="true" fill="#e6e8d2" stroke="#1d4b49" stroke-width="2.5" stroke-linecap="round"><path d="M60 14V6"/><circle cx="60" cy="5" r="3" fill="#1d4b49"/><rect x="30" y="14" width="60" height="38" rx="12"/><circle cx="46" cy="30" r="3.5" fill="#1d4b49"/><circle cx="74" cy="30" r="3.5" fill="#1d4b49"/><path d="M50 41q10 5 20 0" fill="none"/><rect x="24" y="58" width="72" height="44" rx="10"/><circle cx="60" cy="76" r="8"/></svg></div>
+    <div class="lid"></div>
+    <div class="body">
+      <div class="marks">
+        <span class="up"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M9 26V6M4 11l5-5 5 5"/><path d="M21 26V6M16 11l5-5 5 5"/></svg><span><span data-t="start.markUp.0"></span><br><span data-t="start.markUp.1"></span></span></span>
+        <span class="fr" data-t="start.markFragile"></span>
+      </div>
+      <div class="field" id="field">
+        <label for="nm" data-t="start.nameLabel"></label>
+        <input id="nm" type="text" autocomplete="off" enterkeyhint="go">
+        <span class="badge" aria-hidden="true">！</span>
+      </div>
+      <div class="strip" data-t="start.strip"></div>
+    </div>
+  </div>
+  <p class="err" id="err" role="alert" data-t="start.errEmpty" hidden></p>
+  <button class="btn" id="open" type="button" data-t="start.openBtn"></button>
+  <p class="tiny" id="privacy" data-t="start.privacy"></p>
+</section>
+
+<section class="screen" id="s-play">
+  <header class="bar"><button class="back" id="back" type="button" data-t="play.back"></button><span id="prog"></span></header>
+  <div class="qa">
+    <p class="qno" id="qno"></p>
+    <h2 id="qtext" tabindex="-1"></h2>
+    <div id="opts"></div>
+  </div>
+  <div class="slot" data-t="play.slot"></div>
+  <div class="paper" id="paper" aria-live="polite">
+    <p class="paper-empty" id="paperEmpty" data-t="play.paperEmpty"></p>
+  </div>
+</section>
+
+<section class="screen" id="s-result">
+  <div class="rtop" data-t="result.top"></div>
+  <div class="rscroll" id="rscroll">
+    <div class="doc" id="doc">
+      <div class="cover">
+        <p class="c1" id="rcoverLead" data-t="result.coverLead" data-doc></p>
+        <h1 id="coverH1" tabindex="-1"><span id="rn" data-doc></span><br><span id="rcoverTitle2" data-t="result.coverTitle2" data-doc></span></h1>
+        <div data-doc>
+          <p class="model" id="rm"></p>
+          <p class="c1" id="rcoverSub" data-t="result.coverSub"></p>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3 data-t="result.secParts" data-doc></h3>
+        <svg class="diagram" id="pic" viewBox="0 0 320 230" role="img"></svg>
+        <ol id="rparts">
+          <li data-t="result.parts.0" data-doc></li>
+          <li data-t="result.parts.1" data-doc></li>
+          <li data-t="result.parts.2" data-doc></li>
+          <li data-t="result.parts.3" data-doc></li>
+        </ol>
+      </div>
+
+      <div class="sec"><h3 data-t="result.secUse" data-doc></h3><ol id="ruse"></ol></div>
+      <div class="sec"><h3 data-t="result.secWarn" data-doc></h3><ul class="warn" id="rwarn"></ul></div>
+      <div class="sec">
+        <h3 data-t="result.secTrouble" data-doc></h3>
+        <table>
+          <thead><tr><th data-t="result.thSym" data-doc></th><th data-t="result.thFix" data-doc></th></tr></thead>
+          <tbody id="rtbl"></tbody>
+        </table>
+      </div>
+      <div class="sec"><h3 data-t="result.secCare" data-doc></h3><p class="care" id="rcare" data-doc></p></div>
+
+      <div class="sec">
+        <h3 data-t="result.secWarranty" data-doc></h3>
+        <div class="wcard">
+          <div class="wrow"><span data-t="result.wName" data-doc></span><b id="rn2" data-doc></b></div>
+          <div class="wrow"><span data-t="result.wModel" data-doc></span><b id="rm2" data-doc></b></div>
+          <div class="wrow"><span data-t="result.wTerm" data-doc></span><b id="rterm" data-t="owner.warrantyTerm" data-doc></b></div>
+          <div class="wrow"><span data-t="result.wDate" data-doc></span><b id="rdate" data-doc></b></div>
+          <div class="wrow"><span data-t="result.wNote" data-doc></span><b id="rnote" data-doc></b></div>
+          <div class="zonewrap">
+            <button class="stampbtn" id="stampbtn" type="button"><span data-t="result.stampBtn.0"></span><br><span data-t="result.stampBtn.1"></span></button>
+            <div class="face" id="face" hidden><em id="sf"></em><small data-t="result.stampMark"></small></div>
+          </div>
+          <p class="hint" id="shint" data-t="result.stampHint"></p>
+        </div>
+      </div>
+
+      <button class="btn save-main" id="saveBtn" type="button" data-t="result.saveBtn"></button>
+      <div class="save-panel" id="savePanel" hidden>
+        <p class="save-hint" id="saveHint"></p>
+        <div class="save-actions" id="saveActions">
+          <button class="btn" id="saveShare" type="button" data-t="save.share" hidden></button>
+          <button class="btn" id="saveDl" type="button" data-t="save.download" hidden></button>
+        </div>
+        <p class="err save-err" id="saveShareFail" role="alert" data-t="save.shareFail" hidden></p>
+        <div class="save-imgs" id="saveImgs"></div>
+        <div class="save-links" id="saveShareLinks" hidden>
+          <a class="btn btn-sub save-link" id="saveShareX" target="_blank" rel="noopener noreferrer"></a>
+          <a class="btn btn-sub save-link" id="saveShareLine" target="_blank" rel="noopener noreferrer"></a>
+          <p class="tiny save-note" id="saveShareNote" data-t="save.shareNote"></p>
+        </div>
+        <div class="save-fail" id="saveFail" hidden>
+          <p class="save-fail-title" data-t="save.failTitle"></p>
+          <p class="tiny" data-t="save.failHint"></p>
+          <button class="btn" id="saveRetry" type="button" data-t="save.retry"></button>
+        </div>
+      </div>
+
+      <button class="btn btn-sub again" id="again" type="button" data-t="result.again"></button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script src="texts.js"></script>
+<script src="textutil.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
