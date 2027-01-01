@@ -41,7 +41,7 @@
   .bg{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none}
   .bg,.overlay{background-color:var(--kinari);background-position:center;background-size:cover;background-repeat:no-repeat}
   /* 背景に直に乗る字の後ろの、やわらかい光 */
-  h1,.credit,.overlay p,.save-note{text-shadow:0 0 4px #fff6e6,0 0 8px #fff6e6,0 0 12px #fff6e6,0 0 18px #fff6e6}
+  h1,.credit,.overlay p,.save-note,.hold-hint{text-shadow:0 0 4px #fff6e6,0 0 8px #fff6e6,0 0 12px #fff6e6,0 0 18px #fff6e6}
   .p-name{text-shadow:none}
   body{font-family:var(--mincho);color:var(--ink);font-size:16px;font-weight:500;overflow-x:hidden}
   .page{max-width:430px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;
@@ -178,9 +178,15 @@
   .paper.fold1 .frame>*,.paper.fold2 .frame>*{opacity:0;transition:opacity .25s}
 
   .actions{margin-top:22px}
-  .actions .btn~.btn{margin-top:14px}
+  .actions>.btn{margin-top:14px}
   .save-note{text-align:center;font-weight:700;font-size:14px;line-height:1.5}
   .save-note:not(:empty){margin-top:10px}
+  /* スマホ：紙に重ねた透明の画像（紙を長押しすると、この画像の保存のメニューが出る） */
+  .hold{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;opacity:0;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+  /* 「画像を保存」は隠しても場所を残し、案内の1行はその場所の上に重ねる（下がずれないように） */
+  .save-slot{position:relative}
+  .save-slot .off{visibility:hidden}
+  .hold-hint{position:absolute;left:0;right:0;top:0;text-align:center;font-weight:700;font-size:14px;line-height:1.5}
   .wait{visibility:hidden}
   .error{margin-top:14px;padding:10px 12px;background:var(--white);font-weight:700;font-size:15px;line-height:1.6;text-align:center}
 
@@ -267,11 +273,15 @@
           </div>
           <p class="p-percent" id="pPercent"></p>
         </div>
+        <img class="hold" id="holdImg" alt="" aria-hidden="true" hidden>
       </article>
       <div class="roll" aria-hidden="true"></div>
     </div>
     <div class="actions wait" id="actions">
-      <button type="button" class="btn" id="shotBtn">画像を保存</button>
+      <div class="save-slot">
+        <button type="button" class="btn" id="shotBtn">画像を保存</button>
+        <p class="hold-hint" id="holdHint" role="status" hidden>おみくじを長押しすると保存できます</p>
+      </div>
       <p class="save-note" id="saveNote" role="status"></p>
       <button type="button" class="btn" id="tieBtn">結んでもう1回</button>
       <p class="error" id="error" role="alert" hidden>画像を作れませんでした。画面を撮って使ってください</p>
@@ -561,7 +571,7 @@ window.FORTUNES = [
   function $(id){ return document.getElementById(id); }
   var page = $('page'), home = $('home'), result = $('result'), stage = $('stage');
   var shakeBtn = $('shakeBtn'), shotBtn = $('shotBtn'), tieBtn = $('tieBtn'), actions = $('actions');
-  var saveNote = $('saveNote');
+  var saveNote = $('saveNote'), holdImg = $('holdImg'), holdHint = $('holdHint');
   var paperWrap = $('paperWrap'), paper = $('paper'), nameEl = $('pName'), errorEl = $('error');
   var knotsEl = $('knots'), liveEl = $('live'), overlay = $('overlay');
 
@@ -569,7 +579,7 @@ window.FORTUNES = [
   var current = null;     // 今の運勢
   var lastIndex = -1;     // 直前に出た運勢
   var prepared = null;    // 画面で作る画像
-  var photo = null;       // スマホで長押し保存する、置いてある画像
+  var photo = null;       // スマホで紙に重ねる、置いてある画像
   var shooting = false;   // 画像ボタンの二重押し防止
   var lockTimer = 0;      // 二重押し防止を時間で外すタイマー
 
@@ -700,6 +710,8 @@ window.FORTUNES = [
     actions.classList.add('wait');
     resetShot();
     fitName();
+    // スマホは、紙が開く間に置いてある画像を読んでおく
+    if (isPhone()) photo = loadPhoto(f);
 
     var still = reduced();
     paperWrap.classList.remove('open');
@@ -712,10 +724,15 @@ window.FORTUNES = [
       actions.classList.remove('wait');
       state = 'result';
       unlock();
-      shotBtn.focus({ preventScroll: true });
-      // 押してすぐ出せるように、先に用意しておく（スマホは置いてある画像、パソコンは画面で作る画像）
-      if (isPhone()) photo = loadPhoto(f);
-      else prepared = prepare(f);
+      if (isPhone()){
+        // 保存のボタンはこの時点では隠れているので、フォーカスは見えているボタンへ
+        tieBtn.focus({ preventScroll: true });
+        var job = photo;
+        job.promise.then(function(){ showSaveWay(job); });
+      } else {
+        shotBtn.focus({ preventScroll: true });
+        prepared = prepare(f);   // 押してすぐ保存できるように、先に作っておく
+      }
     }, still ? 100 : 900);
   }
 
@@ -1116,7 +1133,8 @@ window.FORTUNES = [
     var job = { src: 'img/omikuji2027_' + f.no + '.jpg', ok: null, promise: null };
     job.promise = new Promise(function(done){
       var img = new Image();
-      function end(ok){ clearTimeout(timer); job.ok = ok; done(); }
+      // 先に決まったほうを使う（8秒のあとで読めても、出したボタンは引っ込めない）
+      function end(ok){ clearTimeout(timer); if (job.ok === null){ job.ok = ok; done(); } }
       var timer = setTimeout(function(){ end(false); }, 8000);
       img.onload = function(){ end(true); };
       img.onerror = function(){ end(false); };
@@ -1130,9 +1148,26 @@ window.FORTUNES = [
     shooting = false;
   }
 
+  // 前の紙の保存の表示を消す。スマホは、画像が読めたか決まるまでボタンも出さない
   function resetShot(){
     unlock();
     saveNote.textContent = '';
+    holdImg.hidden = true;
+    holdImg.removeAttribute('src');
+    holdHint.hidden = true;
+    shotBtn.classList.toggle('off', isPhone());
+  }
+
+  // 紙が開き切ったあと、読めた画像は紙に重ねる。読めなければ「画像を保存」を出す
+  function showSaveWay(job){
+    if (state !== 'result' || photo !== job) return;
+    if (job.ok){
+      holdImg.src = job.src;
+      holdImg.hidden = false;
+      holdHint.hidden = false;
+    } else {
+      shotBtn.classList.remove('off');
+    }
   }
 
   function fail(){
@@ -1140,20 +1175,17 @@ window.FORTUNES = [
     errorEl.hidden = false;
   }
 
-  function openOverlay(src){
-    unlock();
-    $('overlayText').textContent = '画像を' + (isPhone() ? '長押し' : '右クリック') + 'して保存してください';
-    $('shotImg').src = src;
-    overlay.hidden = false;
-    page.setAttribute('inert', '');
-    $('closeBtn').focus();
-  }
-
-  // 置いてある画像が読めないときは、画面で作った画像を出す
+  // 置いてある画像が読めないときは、画面で作った画像を重ね表示に出す
   function showOverlay(blob, f){
     var reader = new FileReader();
     reader.onload = function(){
-      if (state === 'result' && current === f) openOverlay(reader.result);
+      unlock();
+      if (state !== 'result' || current !== f) return;
+      $('overlayText').textContent = '画像を' + (isPhone() ? '長押し' : '右クリック') + 'して保存してください';
+      $('shotImg').src = reader.result;
+      overlay.hidden = false;
+      page.setAttribute('inert', '');
+      $('closeBtn').focus();
     };
     reader.onerror = fail;
     reader.readAsDataURL(blob);
@@ -1207,18 +1239,6 @@ window.FORTUNES = [
     shooting = true;
     errorEl.hidden = true;
     var f = current;
-    if (!isPhone()){ makeAndDeliver(f); return; }
-    var job = photo;
-    function open(){
-      if (job.ok) openOverlay(job.src);
-      else makeAndDeliver(f);
-    }
-    if (job.ok !== null){ open(); return; }
-    // 読み込み中。その間に紙が変わったら何も出さない
-    job.promise.then(function(){ if (state === 'result' && photo === job) open(); });
-  }
-
-  function makeAndDeliver(f){
     if (!prepared || prepared.failed || prepared.fortune !== f) prepared = prepare(f);
     if (prepared.blob){ deliver(prepared.blob, f); return; }
     prepared.promise.then(
