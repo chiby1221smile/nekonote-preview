@@ -10,7 +10,6 @@
 <meta property="og:title" content="一言多いおみくじ 2027">
 <meta property="og:description" content="どの運勢も一言多い。頼んでもいないのに、今年の目標まで決めてくるおみくじ。">
 <meta property="og:type" content="website">
-<!-- 本番の場所が決まったら og:url と og:image のURLを変える -->
 <meta property="og:url" content="https://chiby1221smile.github.io/nekonote-preview/omikuji/">
 <meta property="og:image" content="https://chiby1221smile.github.io/nekonote-preview/omikuji/ogp.jpg">
 <meta property="og:image:width" content="1200">
@@ -271,6 +270,7 @@
     </div>
     <div class="actions wait" id="actions">
       <button type="button" class="btn" id="shotBtn">画像にする</button>
+      <button type="button" class="btn" id="copyBtn">画像をコピー</button>
       <button type="button" class="btn" id="tieBtn">結んでもう1回</button>
       <p class="error" id="error" role="alert" hidden>画像を作れませんでした。画面を撮って使ってください</p>
     </div>
@@ -280,9 +280,10 @@
 </div>
 
 <div class="sr" id="live" aria-live="polite" aria-atomic="true"></div>
+<div class="sr" id="copyStatus" role="status"></div>
 
 <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="できた画像" hidden>
-  <p>長押しで保存できます</p>
+  <p id="overlayText">長押しで保存・コピーできます</p>
   <img id="shotImg" alt="おみくじの結果の画像">
   <button type="button" class="close" id="closeBtn" aria-label="閉じる">
     <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 3 L19 19 M19 3 L3 19" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
@@ -559,6 +560,7 @@ window.FORTUNES = [
   function $(id){ return document.getElementById(id); }
   var page = $('page'), home = $('home'), result = $('result'), stage = $('stage');
   var shakeBtn = $('shakeBtn'), shotBtn = $('shotBtn'), tieBtn = $('tieBtn'), actions = $('actions');
+  var copyBtn = $('copyBtn'), copyStatus = $('copyStatus');
   var paperWrap = $('paperWrap'), paper = $('paper'), nameEl = $('pName'), errorEl = $('error');
   var knotsEl = $('knots'), liveEl = $('live'), overlay = $('overlay');
 
@@ -566,7 +568,10 @@ window.FORTUNES = [
   var current = null;     // 今の運勢
   var lastIndex = -1;     // 直前に出た運勢
   var prepared = null;    // 作っておく画像
-  var shooting = false;   // 画像ボタンの二重押し防止
+  var shooting = false;   // 画像ボタンの二重押し防止（保存とコピーで共通）
+  var turn = 0;           // 何回目の操作か。古い操作の結果で表示を変えないため
+  var copyTimer = 0;      // 「コピーしました」を戻すタイマー
+  var overlayFrom = null; // 重ね表示を出したボタン
 
   function reduced(){
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -693,6 +698,7 @@ window.FORTUNES = [
     paper.style.transform = '';
     errorEl.hidden = true;
     actions.classList.add('wait');
+    resetCopy();
     fitName();
 
     var still = reduced();
@@ -769,6 +775,7 @@ window.FORTUNES = [
     if (state !== 'result') return;
     state = 'moving';
     actions.classList.add('wait');
+    resetCopy();
     window.scrollTo(0, 0);
     if (reduced()){ setTimeout(backHome, 250); return; }
     paper.classList.add('fold1');
@@ -1106,11 +1113,13 @@ window.FORTUNES = [
     errorEl.hidden = false;
   }
 
-  function showOverlay(blob, f){
+  function showOverlay(blob, f, from){
     var reader = new FileReader();
     reader.onload = function(){
       shooting = false;
       if (state !== 'result' || current !== f) return;
+      overlayFrom = from || shotBtn;
+      $('overlayText').textContent = (isPhone() ? '長押し' : '右クリック') + 'で保存・コピーできます';
       $('shotImg').src = reader.result;
       overlay.hidden = false;
       page.setAttribute('inert', '');
@@ -1124,7 +1133,7 @@ window.FORTUNES = [
     if (overlay.hidden) return;
     overlay.hidden = true;
     page.removeAttribute('inert');
-    shotBtn.focus({ preventScroll: true });
+    (overlayFrom || shotBtn).focus({ preventScroll: true });
   }
 
   function download(blob){
@@ -1171,6 +1180,7 @@ window.FORTUNES = [
   function shot(){
     if (state !== 'result' || shooting) return;
     shooting = true;
+    turn++;
     errorEl.hidden = true;
     var f = current;
     if (!prepared || prepared.failed || prepared.fortune !== f) prepared = prepare(f);
@@ -1182,12 +1192,83 @@ window.FORTUNES = [
     );
   }
 
+  /* ---------- 画像をコピー ---------- */
+  function resetCopy(){
+    turn++;
+    shooting = false;
+    clearTimeout(copyTimer);
+    copyBtn.textContent = '画像をコピー';
+    copyStatus.textContent = '';
+  }
+
+  // data は Blob か、Blob になる Promise
+  function writeImage(data){
+    try {
+      return navigator.clipboard.write([new window.ClipboardItem({ 'image/png': data })]);
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+
+  function copyImage(){
+    if (state !== 'result' || shooting) return;
+    shooting = true;
+    errorEl.hidden = true;
+    clearTimeout(copyTimer);
+    copyBtn.textContent = '画像をコピー';
+    copyStatus.textContent = '';
+    var f = current;
+    var mine = ++turn;
+    function alive(){ return mine === turn && state === 'result' && current === f; }
+
+    if (!prepared || prepared.failed || prepared.fortune !== f) prepared = prepare(f);
+    var ready = prepared.blob ? Promise.resolve(prepared.blob) : prepared.promise;
+
+    // 許可の確認が返ってこなくても、10秒で押せる状態に戻す
+    setTimeout(function(){ if (alive()) shooting = false; }, 10000);
+
+    function done(){
+      if (!alive()) return;
+      shooting = false;
+      copyBtn.textContent = 'コピーしました';
+      copyStatus.textContent = 'コピーしました';
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(function(){
+        copyBtn.textContent = '画像をコピー';
+        copyStatus.textContent = '';
+      }, 2000);
+    }
+    function noImage(e){
+      logError(e);
+      if (alive()) fail();
+    }
+
+    if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem){
+      ready.then(function(blob){ if (alive()) showOverlay(blob, f, copyBtn); }, noImage);
+      return;
+    }
+
+    // iPhone は押した流れの中で呼ばないと断られるので、画像ができる前でもすぐ呼ぶ
+    writeImage(ready).then(done, function(e){
+      logError(e);
+      // Promise を渡せないブラウザ向けに、できた画像そのものでもう1回だけ試す
+      ready.then(function(blob){
+        if (!alive()) return;
+        writeImage(blob).then(done, function(e2){
+          logError(e2);
+          if (alive()) showOverlay(blob, f, copyBtn);
+        });
+      }, noImage);
+    });
+  }
+
   /* ---------- 操作 ---------- */
   // 運勢が読み込めていないときは、そのことを出す
   if (!FORTUNES.length) $('loadError').hidden = false;
   shakeBtn.addEventListener('click', shake);
   stage.addEventListener('click', shake);
   shotBtn.addEventListener('click', shot);
+  copyBtn.addEventListener('click', copyImage);
   tieBtn.addEventListener('click', tie);
   $('closeBtn').addEventListener('click', closeOverlay);
   overlay.addEventListener('click', function(e){ if (e.target === overlay) closeOverlay(); });
