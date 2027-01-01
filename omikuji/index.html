@@ -284,7 +284,7 @@
 <div class="sr" id="live" aria-live="polite" aria-atomic="true"></div>
 
 <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="できた画像" hidden>
-  <p id="overlayText">長押しで保存できます</p>
+  <p id="overlayText">画像を長押しして保存してください</p>
   <img id="shotImg" alt="おみくじの結果の画像">
   <button type="button" class="close" id="closeBtn" aria-label="閉じる">
     <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 3 L19 19 M19 3 L3 19" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
@@ -568,7 +568,8 @@ window.FORTUNES = [
   var state = 'idle';     // idle:箱を待つ / moving:動いている途中 / result:結果を表示中
   var current = null;     // 今の運勢
   var lastIndex = -1;     // 直前に出た運勢
-  var prepared = null;    // 作っておく画像
+  var prepared = null;    // 画面で作る画像
+  var photo = null;       // スマホで長押し保存する、置いてある画像
   var shooting = false;   // 画像ボタンの二重押し防止
   var lockTimer = 0;      // 二重押し防止を時間で外すタイマー
 
@@ -712,7 +713,9 @@ window.FORTUNES = [
       state = 'result';
       unlock();
       shotBtn.focus({ preventScroll: true });
-      prepared = prepare(f);   // 押してすぐ共有できるように、先に作っておく
+      // 押してすぐ出せるように、先に用意しておく（スマホは置いてある画像、パソコンは画面で作る画像）
+      if (isPhone()) photo = loadPhoto(f);
+      else prepared = prepare(f);
     }, still ? 100 : 900);
   }
 
@@ -763,6 +766,7 @@ window.FORTUNES = [
     restart('');
     current = null;
     prepared = null;
+    photo = null;
     setDrawing(false);
     liveEl.textContent = '';
     window.scrollTo(0, 0);
@@ -1107,15 +1111,18 @@ window.FORTUNES = [
     return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   }
 
-  // LINE などアプリの中の画面（ダウンロードが動かない）
-  function isInApp(){
-    return /Line\/|FBAN|FBAV|Instagram|Twitter|; wv\)/.test(navigator.userAgent || '');
-  }
-
-  // iPhone・iPad（iPadOS はパソコンの UA を名乗る）
-  function isIOS(){
-    var ua = navigator.userAgent || '';
-    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  // ページと同じ場所の img/ に置いた画像を読んでおく。ok は null:読み込み中 / true:読めた / false:読めない
+  function loadPhoto(f){
+    var job = { src: 'img/omikuji2027_' + f.no + '.jpg', ok: null, promise: null };
+    job.promise = new Promise(function(done){
+      var img = new Image();
+      function end(ok){ clearTimeout(timer); job.ok = ok; done(); }
+      var timer = setTimeout(function(){ end(false); }, 8000);
+      img.onload = function(){ end(true); };
+      img.onerror = function(){ end(false); };
+      img.src = job.src;
+    });
+    return job;
   }
 
   function unlock(){
@@ -1133,16 +1140,20 @@ window.FORTUNES = [
     errorEl.hidden = false;
   }
 
+  function openOverlay(src){
+    unlock();
+    $('overlayText').textContent = '画像を' + (isPhone() ? '長押し' : '右クリック') + 'して保存してください';
+    $('shotImg').src = src;
+    overlay.hidden = false;
+    page.setAttribute('inert', '');
+    $('closeBtn').focus();
+  }
+
+  // 置いてある画像が読めないときは、画面で作った画像を出す
   function showOverlay(blob, f){
     var reader = new FileReader();
     reader.onload = function(){
-      unlock();
-      if (state !== 'result' || current !== f) return;
-      $('overlayText').textContent = (isPhone() ? '長押し' : '右クリック') + 'で保存できます';
-      $('shotImg').src = reader.result;
-      overlay.hidden = false;
-      page.setAttribute('inert', '');
-      $('closeBtn').focus();
+      if (state === 'result' && current === f) openOverlay(reader.result);
     };
     reader.onerror = fail;
     reader.readAsDataURL(blob);
@@ -1155,7 +1166,7 @@ window.FORTUNES = [
     shotBtn.focus({ preventScroll: true });
   }
 
-  // 毎回違う名前にする（Android の Chrome は同じ名前だと、もう一度ダウンロードするか聞くため）
+  // パソコンで保存するときの名前。前に保存したものと重ならないように時刻を入れる
   function fileName(f){
     var d = new Date();
     var time = [d.getHours(), d.getMinutes(), d.getSeconds()].map(function(n){ return (n < 10 ? '0' : '') + n; }).join('');
@@ -1176,27 +1187,11 @@ window.FORTUNES = [
     lockTimer = setTimeout(unlock, 1200);
   }
 
+  // 画面で作った画像を渡す（パソコンは保存、スマホは重ね表示）
   function deliver(blob, f){
     try {
-      if (isInApp()){ showOverlay(blob, f); return; }
-      if (!isIOS()){ download(blob, f); return; }
-      var data = null;
-      try {
-        var file = new File([blob], fileName(f), { type: 'image/png' });
-        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) data = { files: [file] };
-      } catch (e) {
-        logError(e);
-      }
-      if (!data){ showOverlay(blob, f); return; }
-      navigator.share(data).then(
-        unlock,
-        function(e){
-          if (e && e.name === 'AbortError'){ unlock(); return; }  // 途中でやめた
-          showOverlay(blob, f);
-        }
-      );
-      // 共有の画面から返事が来ないことがあっても、押せないままにしない
-      lockTimer = setTimeout(unlock, 10000);
+      if (isPhone()) showOverlay(blob, f);
+      else download(blob, f);
     } catch (e) {
       logError(e);
       fail();
@@ -1212,8 +1207,19 @@ window.FORTUNES = [
     shooting = true;
     errorEl.hidden = true;
     var f = current;
+    if (!isPhone()){ makeAndDeliver(f); return; }
+    var job = photo;
+    function open(){
+      if (job.ok) openOverlay(job.src);
+      else makeAndDeliver(f);
+    }
+    if (job.ok !== null){ open(); return; }
+    // 読み込み中。その間に紙が変わったら何も出さない
+    job.promise.then(function(){ if (state === 'result' && photo === job) open(); });
+  }
+
+  function makeAndDeliver(f){
     if (!prepared || prepared.failed || prepared.fortune !== f) prepared = prepare(f);
-    // できていれば、押した流れのまま共有を開く
     if (prepared.blob){ deliver(prepared.blob, f); return; }
     prepared.promise.then(
       function(blob){ if (state === 'result' && current === f) deliver(blob, f); },
